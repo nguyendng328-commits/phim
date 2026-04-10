@@ -22,7 +22,7 @@ async function loadFilteredMovies(page) {
     grid.innerHTML = '<p style="color: #a9a9a9; padding: 20px;">Đang tải dữ liệu phim...</p>'; // Hiệu ứng loading
 
     try {
-        let apiUrl = `http://localhost:3000/api/movies/filter?page=${page}&limit=20`;
+        let apiUrl = `${API_BASE_URL}/api/movies/filter?page=${page}&limit=20`;
         if (type) apiUrl += `&type=${type}`;
         if (category) apiUrl += `&category=${category}`;
         if (country) apiUrl += `&country=${country}`;
@@ -99,7 +99,7 @@ async function loadTrending() {
     const trendBox = document.getElementById('trending-list');
     
     try {
-        const res = await fetch('http://localhost:3000/api/movies/trending');
+        const res = await fetch(`${API_BASE_URL}/api/movies/trending`);
         const movies = await res.json();
         
         trendBox.innerHTML = ''; 

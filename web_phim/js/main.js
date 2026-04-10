@@ -88,7 +88,7 @@ async function doiAvatar() {
     if (linkAnh && linkAnh.trim() !== "" && currentUsername) {
         try {
             // Gọi API gửi link ảnh xuống Backend
-            const res = await fetch('http://localhost:3000/api/users/avatar', {
+            const res = await fetch(`${API_BASE_URL}/api/users/avatar`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ 
@@ -192,7 +192,7 @@ async function thucHienTimKiem() {
     }
 
     try {
-        const response = await fetch(`http://localhost:3000/api/movies/search?q=${tuKhoa}`);
+        const response = await fetch(`${API_BASE_URL}/api/movies/search?q=${tuKhoa}`);
         const ketQua = await response.json();
         
         // Ẩn toàn bộ slider trang chủ đi, và hiện khu vực tìm kiếm lên
@@ -237,7 +237,7 @@ async function loadTrending() {
 
     try {
         // Lấy toàn bộ phim về (Tái sử dụng API cũ cho an toàn)
-        const res = await fetch('http://localhost:3000/api/movies');
+        const res = await fetch(`${API_BASE_URL}/api/movies`);
         let movies = await res.json();
         
         trendBox.innerHTML = ''; 

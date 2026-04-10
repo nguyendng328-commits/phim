@@ -1,4 +1,4 @@
-const API_URL = 'http://localhost:3000/api/movies';
+const API_URL = 'https://phim-qb9h.onrender.com/api/movies';
 
 async function getMovies() {
     try {
