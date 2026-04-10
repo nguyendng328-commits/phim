@@ -1,0 +1,47 @@
+<header class="navbar">
+    <div class="nav-left">
+        <a href="index.html" class="logo-link">
+            <img src="pictures/fox-Photoroom.png" alt="Logo" class="logo">
+        </a>
+        <nav class="menu">
+            <a href="index.html" class="active">Trang chủ</a>
+            <a href="danhsach.html?type=hoathinh">Truyền hình</a>
+            <a href="danhsach.html?type=series">Phim bộ</a>
+            <a href="danhsach.html?type=single">Phim lẻ</a>
+            
+            <div class="dropdown">
+                <a href="#">Quốc gia <span>▼</span></a>
+                <div class="dropdown-content">
+                    <a href="danhsach.html?country=au-my">Âu Mỹ</a>
+                    <a href="danhsach.html?country=han-quoc">Hàn Quốc</a>
+                    <a href="danhsach.html?country=nhat-ban">Nhật Bản</a>
+                    <a href="danhsach.html?country=phap">Pháp</a>
+                </div>
+            </div>
+
+            <div class="dropdown">
+                <a href="#">Thể loại <span>▼</span></a>
+                <div class="dropdown-content multi-col">
+                    <a href="danhsach.html?category=hanh-dong">Hành Động</a>
+                    <a href="danhsach.html?category=hai-huoc">Hài Hước</a>
+                    <a href="danhsach.html?category=vien-tuong">Viễn Tưởng</a>
+                    <a href="danhsach.html?category=tinh-cam">Tình Cảm</a>
+                    <a href="danhsach.html?category=am-nhac">Âm Nhạc</a>
+                    <a href="danhsach.html?category=tai-lieu">Tài Liệu</a>
+                </div>
+            </div>
+        </nav>
+    </div>
+
+    <div class="nav-right">
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="Tìm kiếm phim, diễn viên...">
+            <button onclick="thucHienTimKiem()" title="Tìm kiếm">🔍</button>
+        </div>
+        <div class="nav-icons">
+            <div class="nav-icons" id="user-menu">
+            <a href="login.html" class="login-btn">Đăng nhập</a>
+        </div>
+        </div>
+    </div>
+</header>

@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đang tải phim...</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+
+</head>
+<body style="background-color: #141414; color: white; margin: 0; font-family: Arial;">
+
+    <div id="header-container"></div>
+
+    <div class="player-container">
+        <video id="video-player" controls></video>
+    </div>
+
+    <div class="episode-container" id="episodes-section" style="display: none;">
+        <h3>Danh Sách Tập</h3>
+        <div class="episode-list" id="episode-list"></div>
+    </div>
+
+    <div class="movie-details" id="movie-info">
+        <h1 id="title">Đang tải...</h1>
+        <div class="meta-info" id="meta"></div>
+        <div class="content-desc" id="content"></div>
+    </div>
+
+    <div class="extra-section">
+        <h3>💬 Bình Luận</h3>
+        <div class="comment-box">
+            <textarea id="commentInput" placeholder="Nêu cảm nghĩ của bạn về bộ phim này..."></textarea>
+            <button onclick="dangBinhLuan()">Gửi Bình Luận</button>
+        </div>
+        <div class="comment-list" id="commentList">
+        </div>
+        <button id="loadMoreBtn" onclick="taiThemBinhLuan()" style="display: none; width: 100%; margin-top: 15px; padding: 10px; background: #333; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; transition: 0.3s;">
+            Xem thêm bình luận ⬇️
+        </button>
+    </div>
+
+    <div class="extra-section">
+        <h3>Có Thể Bạn Sẽ Thích</h3>
+        <div class="related-grid" id="relatedList">
+            <p style="color:#aaa;">Đang tìm phim cùng thể loại...</p>
+        </div>
+    </div>
+    <script src="js/config.js"></script>
+    <script src="js/main.js"></script>
+    
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const slug = urlParams.get('slug');
+        let hlsInstance = null;
+
+        if (!slug) {
+            document.getElementById('title').innerText = "Lỗi: Không xác định được phim!";
+        } else {
+            loadMovie(slug);
+            loadComments(); // Tải bình luận ngay khi vào trang
+        }
+
+        async function loadMovie(movieSlug) {
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/movies/${movieSlug}`);
+                if (!response.ok) throw new Error("Phim không tồn tại");
+                const data = await response.json();
+
+                const phim = data.movie;
+                const danhSachTap = data.episodes[0].server_data;
+                console.log("🕵️ SOI DỮ LIỆU PHIM GỐC:", phim);
+                luuLichSu(phim);
+
+                // 1. In thông tin
+                document.title = `Đang xem: ${phim.name}`;
+                document.getElementById('title').innerText = phim.name;
+                document.getElementById('meta').innerText = `${phim.year || ''} | ${phim.quality || 'HD'} | ${phim.time || 'Đang cập nhật'}`;
+                document.getElementById('content').innerHTML = phim.content;
+
+                // 2. Vẽ danh sách tập
+                const epSection = document.getElementById('episodes-section');
+                const epListEl = document.getElementById('episode-list');
+                
+                if (danhSachTap && danhSachTap.length > 0) {
+                    epSection.style.display = 'block';
+                    danhSachTap.forEach((tap, index) => {
+                        const btn = document.createElement('button');
+                        btn.className = 'ep-btn';
+                        btn.innerText = tap.name;
+                        if (index === 0) btn.classList.add('active');
+
+                        btn.onclick = () => {
+                            document.querySelectorAll('.ep-btn').forEach(b => b.classList.remove('active'));
+                            btn.classList.add('active');
+                            playVideo(tap.link_m3u8);
+                        };
+                        epListEl.appendChild(btn);
+                    });
+                    playVideo(danhSachTap[0].link_m3u8);
+                }
+
+                // 3. Tự động tải phim đề cử dựa vào thể loại của phim hiện tại
+                if(phim.category && phim.category.length > 0) {
+                    loadRelatedMovies(phim.category[0].slug); 
+                }
+
+            } catch (error) {
+                document.getElementById('title').innerText = "Đã có lỗi xảy ra khi tải phim!";
+            }
+        }
+
+        function playVideo(linkM3U8) {
+            const video = document.getElementById('video-player');
+            if (hlsInstance) hlsInstance.destroy();
+
+            if (Hls.isSupported()) {
+                hlsInstance = new Hls();
+                hlsInstance.loadSource(linkM3U8);
+                hlsInstance.attachMedia(video);
+                hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => video.play());
+            } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                video.src = linkM3U8;
+                video.play();
+            }
+        }
+
+        // ==========================================
+        // TÍNH NĂNG MỚI: BÌNH LUẬN & PHIM ĐỀ CỰ
+        // ==========================================
+        let soBinhLuanHienThi = 5
+        // Hàm Tải Bình Luận từ LocalStorage
+        function loadComments() {
+            const list = document.getElementById('commentList');
+            const btnLoadMore = document.getElementById('loadMoreBtn');
+            const comments = JSON.parse(localStorage.getItem('comments_' + slug)) || [];
+            
+            list.innerHTML = '';
+            
+            // Nếu chưa có bình luận nào
+            if(comments.length === 0) {
+                list.innerHTML = '<p style="color:#aaa;">Chưa có bình luận nào. Hãy là người đầu tiên bóc tem!</p>';
+                btnLoadMore.style.display = 'none';
+                return;
+            }
+
+            // Cắt mảng bình luận theo số lượng giới hạn
+            const commentsToShow = comments.slice(0, soBinhLuanHienThi);
+
+            commentsToShow.forEach(c => {
+                // Tạo avatar ngẫu nhiên màu nền cho từng người bình luận khác nhau
+                const avatarUrl = `https://ui-avatars.com/api/?name=${c.user}&background=random&color=fff&rounded=true&size=40`;
+                
+                list.innerHTML += `
+                    <div class="comment-item">
+                        <img src="${avatarUrl}" alt="avatar" class="comment-avatar">
+                        <div class="comment-content">
+                            <h4>${c.user} <span>${c.date}</span></h4>
+                            <p>${c.text}</p>
+                        </div>
+                    </div>
+                `;
+            });
+
+            // Hiện nút "Xem thêm" nếu tổng số bình luận lớn hơn số đang hiển thị
+            if (comments.length > soBinhLuanHienThi) {
+                btnLoadMore.style.display = 'block';
+            } else {
+                btnLoadMore.style.display = 'none';
+            }
+        }
+        function taiThemBinhLuan() {
+            soBinhLuanHienThi += 5; // Mỗi lần bấm cộng thêm 5 bình luận nữa
+            loadComments(); // Vẽ lại danh sách
+        }
+        // Hàm Đăng Bình Luận
+       function dangBinhLuan() {
+            const text = document.getElementById('commentInput').value.trim();
+            if(!text) return alert("Vui lòng nhập nội dung bình luận!");
+            
+            const currentUser = localStorage.getItem('username') || 'Khách Vãng Lai';
+            const newComment = {
+                user: currentUser,
+                text: text,
+                date: new Date().toLocaleString()
+            };
+
+            const comments = JSON.parse(localStorage.getItem('comments_' + slug)) || [];
+            comments.unshift(newComment); 
+            
+            localStorage.setItem('comments_' + slug, JSON.stringify(comments));
+            
+            document.getElementById('commentInput').value = '';
+            
+            // Reset lại số lượng hiển thị về mặc định (5) để người dùng thấy bình luận mới nhất của họ
+            soBinhLuanHienThi = 5; 
+            loadComments();
+        }
+        // Hàm Tải Phim Đề Cử
+        async function loadRelatedMovies(categorySlug) {
+            const grid = document.getElementById('relatedList');
+            try {
+                // Gọi API lấy 6 bộ phim cùng thể loại
+                const res = await fetch(`${API_BASE_URL}/api/movies/filter?category=${categorySlug}&limit=6`);
+                const data = await res.json();
+                grid.innerHTML = '';
+
+               let count = 0;
+                data.movies.forEach(item => {
+                    const phim = item.movie;
+                    // Không hiển thị lại chính bộ phim đang xem
+                    if(phim.slug === slug || count >= 5) return; 
+                    
+                    // Ưu tiên lấy ảnh dọc (poster) thay vì ảnh ngang
+                    const imgUrl = phim.poster_url || phim.thumb_url || '';
+
+                    // Vẽ thẻ phim ép chuẩn class 'portrait' giống hệt trang chủ
+                    grid.innerHTML += `
+                        <div class="movie-card portrait" onclick="window.location.href='watch.html?slug=${phim.slug}'">
+                            <img src="${imgUrl}" alt="${phim.name || 'Phim mới'}">
+                            <div class="movie-info">
+                                <p class="movie-title" title="${phim.name}">${phim.name || 'Đang cập nhật'}</p>
+                                <div class="movie-quality">${phim.quality || 'HD'} - ${phim.lang || 'Vietsub'}</div>
+                            </div>
+                        </div>
+                    `;
+                    count++;
+                });
+
+                if(count === 0) grid.innerHTML = '<p style="color:#aaa;">Chưa có phim cùng thể loại.</p>';
+
+            } catch (error) {
+                grid.innerHTML = '<p style="color:red;">Lỗi tải phim đề cử.</p>';
+            }
+        }
+        // ==========================================
+        // HÀM LƯU LỊCH SỬ XEM PHIM (TỐI ƯU CHỈ LƯU SLUG VÀO MONGODB)
+        // ==========================================
+       // ==========================================
+        // HÀM LƯU LỊCH SỬ (PHIÊN BẢN GỠ LỖI)
+        // ==========================================
+        // BƯỚC 1: SỬA LẠI HÀM NÀY TRONG WATCH.HTML
+        async function luuLichSu(phim) {
+            const username = localStorage.getItem('username');
+            if(!username || !phim) return; 
+            const noiDungSach = phim.content ? phim.content.replace(/<[^>]*>?/gm, '') : 'Đang cập nhật...';
+
+            try {
+                await fetch(`${API_BASE_URL}/api/users/history`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username: username,
+                        slug: phim.slug,
+                        name: phim.name, 
+                        poster: phim.poster_url || phim.thumb_url,
+                        content: noiDungSach,
+                        episodeCount: phim.episode_current || phim.quality || 'HD'
+                    })
+                });
+            } catch (error) { console.error("Lỗi:", error); }
+        }
+    </script>
+</body>
+</html>

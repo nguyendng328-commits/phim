@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Lịch Sử Xem Phim</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        body { background: #111; color: white; font-family: Arial, sans-serif; margin: 0; padding-top: 80px; }
+   
+            .history-grid { display: flex; flex-direction: column; gap: 15px; }
+
+            .history-card { background: #1a1a1a; border-radius: 8px; overflow: hidden; position: relative; transition: 0.3s; display: flex; align-items: stretch; border: 1px solid #333; height: 160px; }
+            .history-card:hover { background: #222; border-color: #e50914; }
+
+
+            .history-card img { width: 110px; height: 100%; object-fit: cover; cursor: pointer; flex-shrink: 0; border-right: 1px solid #333; }
+
+            .history-info { padding: 15px; display: flex; flex-direction: column; flex-grow: 1; position: relative; overflow: hidden; }
+
+            .history-title { margin: 0 0 8px 0; font-size: 18px; font-weight: bold; cursor: pointer; color: #fff; transition: 0.2s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 30px; }
+            .history-title:hover { color: #e50914; }
+
+            .history-content { color: #aaa; font-size: 13px; line-height: 1.5; margin: 0 0 10px 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+            .history-bottom { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; }
+            .history-time { margin: 0; font-size: 12px; color: #666; }
+            .history-episode { font-size: 12px; font-weight: bold; background: #e50914; color: white; padding: 4px 10px; border-radius: 4px; box-shadow: 0 2px 5px rgba(229,9,20,0.5); }
+
+            .btn-delete { 
+                position: absolute; 
+                top: 12px; 
+                right: 15px; 
+                background: transparent; 
+                color: #888;
+                border: none; 
+                font-size: 24px; 
+                cursor: pointer; 
+                display: block;
+                transition: 0.3s; 
+                line-height: 1; 
+                padding: 0; 
+            }
+
+.btn-delete:hover, .btn-delete:active { 
+    color: #ff4444; 
+    transform: scale(1.2); 
+}
+        
+        .empty-msg { text-align: center; color: #888; margin-top: 50px; font-size: 18px; grid-column: 1 / -1; }
+    </style>
+</head>
+<body>
+    <div id="header-container"></div>
+
+    <div class="history-container">
+        <div class="history-header">
+            <h2>Lịch Sử Xem Phim</h2>
+            <div class="tools">
+                <input type="text" id="searchInputHistory" placeholder="Tìm phim trong lịch sử..." onkeyup="timKiemLichSu()">
+                <button class="btn-clear-all" onclick="xoaTatCa()">Xóa toàn bộ</button>
+            </div>
+        </div>
+
+        <div class="history-grid" id="history-list">
+            <h3 style="text-align: center; color: yellow; width: 100%;"> Đang load lịch sử...</h3>
+        </div>
+        <div id="pagination" class="pagination-container"></div>
+    </div>
+    
+    <script src="js/config.js"></script>
+    <script src="js/main.js"></script>
+    <script>
+       let fullHistory = [];
+        let currentDisplayData = [];
+        let currentPage = 1;
+        const phimMoiTrang = 10;
+
+        async function loadHistory() {
+            const username = localStorage.getItem('username');
+            if (!username) return window.location.href = "login.html";
+
+            try {
+                const res = await fetch(`${API_BASE_URL}/api/users/history/${username}`);
+                fullHistory = await res.json();
+                currentDisplayData = fullHistory;
+                renderHistory(1); 
+            } catch (error) {
+                document.getElementById('history-list').innerHTML = '<p class="empty-msg">❌ Lỗi kết nối server!</p>';
+            }
+        }
+
+        function renderHistory(page) {
+            currentPage = page;
+            const listDiv = document.getElementById('history-list');
+            listDiv.innerHTML = '';
+
+            if (currentDisplayData.length === 0) {
+                listDiv.innerHTML = '<p class="empty-msg">Bạn chưa xem bộ phim nào hoặc không tìm thấy kết quả.</p>';
+                document.getElementById('pagination').innerHTML = '';
+                return;
+            }
+
+            const startIndex = (currentPage - 1) * phimMoiTrang;
+            const endIndex = startIndex + phimMoiTrang;
+            const phimCuaTrangNay = currentDisplayData.slice(startIndex, endIndex);
+
+            // Vẽ phim
+            phimCuaTrangNay.forEach(phim => {
+                const timeStr = new Date(phim.watchedAt).toLocaleString('vi-VN');
+                listDiv.innerHTML += `
+                    <div class="history-card">
+                        <img src="${phim.poster}" alt="${phim.name}" onclick="window.location.href='watch.html?slug=${phim.slug}'">
+                        <div class="history-info">
+                            <button class="btn-delete" onclick="xoaMotPhim('${phim.slug}')" title="Xóa khỏi lịch sử">&times;</button>
+                            <p class="history-title" onclick="window.location.href='watch.html?slug=${phim.slug}'" title="${phim.name}">${phim.name}</p>
+                            <div class="history-content">${phim.content || 'Nội dung đang được cập nhật...'}</div>
+                            <div class="history-bottom">
+                                <p class="history-time">${timeStr}</p>
+                                <span class="history-episode">${phim.episodeCount || 'Tập 1'}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            veNutChuyenTrang(); // Vẽ nút ở dưới cùng
+        }
+
+        // 3. VẼ NÚT CHUYỂN TRANG
+        function veNutChuyenTrang() {
+            const tongSoTrang = Math.ceil(currentDisplayData.length / phimMoiTrang);
+            const pagiDiv = document.getElementById('pagination');
+            
+            if (tongSoTrang <= 1) {
+                pagiDiv.innerHTML = ''; // Ít hơn 10 phim thì khỏi hiện nút
+                return;
+            }
+
+            let html = '';
+            // Nút Lùi
+            html += `<button class="page-btn" ${currentPage === 1 ? 'disabled' : ''} onclick="renderHistory(${currentPage - 1})">« Lùi</button>`;
+            
+            // Các nút Số (1, 2, 3...)
+            for(let i = 1; i <= tongSoTrang; i++) {
+                html += `<button class="page-btn ${i === currentPage ? 'active' : ''}" onclick="renderHistory(${i})">${i}</button>`;
+            }
+
+            // Nút Tiến
+            html += `<button class="page-btn" ${currentPage === tongSoTrang ? 'disabled' : ''} onclick="renderHistory(${currentPage + 1})">Tiến »</button>`;
+            
+            pagiDiv.innerHTML = html;
+        }
+
+        // 4. TÌM KIẾM TRONG LỊCH SỬ (Tự quay về trang 1 khi tìm kiếm)
+        function timKiemLichSu() {
+            const keyword = document.getElementById('searchInputHistory').value.toLowerCase();
+            currentDisplayData = fullHistory.filter(phim => phim.name.toLowerCase().includes(keyword));
+            renderHistory(1); 
+        }
+
+        // Các hàm xóa giữ nguyên logic cũ
+        async function xoaMotPhim(slug) {
+            const username = localStorage.getItem('username');
+            try {
+                await fetch(`${API_BASE_URL}/api/users/history/${username}/${slug}`, { method: 'DELETE' });
+                loadHistory(); 
+            } catch (e) { alert("Lỗi khi xóa phim!"); }
+        }
+
+        async function xoaTatCa() {
+            if (fullHistory.length === 0) return;
+            if (!confirm("⚠️ Bạn có chắc chắn muốn xóa TOÀN BỘ lịch sử?")) return;
+            const username = localStorage.getItem('username');
+            try {
+                await fetch(`${API_BASE_URL}/api/users/history/${username}`, { method: 'DELETE' });
+                loadHistory();
+            } catch (e) { alert("Lỗi khi xóa lịch sử!"); }
+        }
+
+        loadHistory();
+    </script>
+</body>
+</html>

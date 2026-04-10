@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Công Cụ Admin</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .admin-body { padding: 40px; }
+        .admin-container { max-width: 800px; margin: 0 auto; background: #1a1a1a; padding: 30px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.5); }
+        .admin-container textarea { width: 100%; height: 250px; background: #000; color: #0f0; border: 1px solid #333; padding: 10px; font-family: monospace; resize: vertical; box-sizing: border-box; }
+        .admin-container input { width: 100%; padding: 12px; box-sizing: border-box; background: #333; color: white; border: 1px solid #444; margin-bottom: 10px; border-radius: 4px; font-size: 15px; }
+        .admin-container button { background: #e50914; color: white; border: none; padding: 12px 24px; font-size: 16px; font-weight: bold; cursor: pointer; border-radius: 4px; margin-top: 15px; width: 100%; transition: 0.3s; }
+        .admin-container button:hover { background: #ff0f1a; }
+        #thongbao { margin-top: 15px; font-weight: bold; font-size: 16px; text-align: center; }
+
+        /* CSS KHU VỰC THỐNG KÊ */
+        .stats-container { display: flex; gap: 20px; margin-bottom: 30px; }
+        .stat-box { flex: 1; background: #222; padding: 20px; border-radius: 8px; text-align: center; border-left: 4px solid #e50914; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+        .stat-box h3 { margin: 0; color: #aaa; font-size: 16px; }
+        .stat-box .number { font-size: 40px; font-weight: bold; color: #fff; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <div id="header-container"></div>
+
+    <script>
+        const userRole = localStorage.getItem('role');
+        if (userRole !== 'admin') {
+            alert("❌ Bạn không có quyền truy cập trang Quản trị!");
+            window.location.href = 'index.html';
+        }
+    </script>
+
+    <div class="admin-body">
+        <div class="admin-container">
+            
+            <h2 style="margin-top: 0; color: #fff; border-left: 4px solid #e50914; padding-left: 10px;">📊 Thống Kê Hệ Thống</h2>
+            <div class="stats-container">
+                <div class="stat-box">
+                    <h3>Tổng Số Phim</h3>
+                    <div class="number" id="totalMovies">...</div>
+                </div>
+                <div class="stat-box">
+                    <h3>Tổng Số Người Dùng</h3>
+                    <div class="number" id="totalUsers">...</div>
+                </div>
+            </div>
+            
+            <hr style="border-color: #333; margin: 40px 0;">
+
+            <h2 style="margin-top: 0; color: #fff; border-left: 4px solid #e50914; padding-left: 10px;">🛠️ Thêm Phim Tự Động</h2>
+            <p style="color: #aaa;">Copy toàn bộ JSON gốc của OPhim và dán vào đây:</p>
+            <textarea id="jsonInput" placeholder='Dán JSON vào đây...'></textarea>
+            <button onclick="nhapPhim()">LƯU VÀO DATABASE MONGODB</button>
+            <div id="thongbao"></div>
+
+            <hr style="border-color: #333; margin: 40px 0;">
+            
+            <h2 style="margin-top: 0; color: #fff; border-left: 4px solid #e50914; padding-left: 10px;">🗑️ Xóa Phim Theo ID</h2>
+            <p style="color: #aaa;">Lấy mã _id của phim trong MongoDB dán vào đây để xóa:</p>
+            <input type="text" id="deleteId" placeholder="Nhập mã ID phim...">
+            <button onclick="xoaPhimId()" style="background: #333;">XÓA PHIM VĨNH VIỄN</button>
+        </div>
+    </div>
+    <script src="js/config.js"></script>
+    <script src="js/main.js"></script> 
+
+    <script>
+        // HÀM TẢI THỐNG KÊ TỪ BACKEND
+        async function loadStats() {
+            try {
+                const res = await fetch(`${API_BASE_URL}/api/stats`);
+                if (res.ok) {
+                    const data = await res.json();
+                    document.getElementById('totalMovies').innerText = data.totalMovies || 0;
+                    document.getElementById('totalUsers').innerText = data.totalUsers || 0;
+                } else {
+                    document.getElementById('totalMovies').innerText = "Lỗi";
+                    document.getElementById('totalUsers').innerText = "Lỗi";
+                }
+            } catch (error) {
+                console.error("Lỗi tải thống kê", error);
+            }
+        } // đổi thành file về cấu hình có thể thay đổi host và port liên tục
+
+        // Tự động gọi hàm thống kê khi vào trang Admin
+        loadStats();
+
+        // ------------------------------------
+        // CÁC HÀM CŨ (THÊM/XÓA) GIỮ NGUYÊN
+        // ------------------------------------
+        async function nhapPhim() {
+            const tb = document.getElementById('thongbao');
+            tb.style.color = "yellow";
+            tb.innerText = "Đang xử lý...";
+
+            try {
+                const rawText = document.getElementById('jsonInput').value.trim();
+                if(!rawText) return tb.innerText = "Vui lòng dán code JSON vào ô trên!";
+                
+                const jsonData = JSON.parse(rawText);
+                const res = await fetch(`${API_BASE_URL}/api/movies/import`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(jsonData)
+                });
+                
+                const result = await res.json();
+                
+                if(res.ok) {
+                    tb.style.color = "#00ff00"; 
+                    tb.innerText = "✅ " + result.message + " (Slug: " + result.slug + ")";
+                    document.getElementById('jsonInput').value = ''; 
+                    loadStats(); // Cập nhật lại số lượng phim ngay lập tức
+                } else {
+                    tb.style.color = "#ff4444"; 
+                    tb.innerText = "❌ Lỗi: " + result.message;
+                }
+            } catch(e) {
+                tb.style.color = "#ff4444";
+                tb.innerText = "❌ Lỗi: Bạn dán không đúng cấu trúc JSON rồi!";
+            }
+        }
+
+        async function xoaPhimId() {
+            const id = document.getElementById('deleteId').value.trim();
+            if(!id) return alert("Vui lòng nhập ID phim!");
+            
+            if(!confirm("⚠️ CẢNH BÁO: Phim này sẽ bị xóa vĩnh viễn khỏi Database. Tiếp tục?")) return;
+
+            try {
+                const res = await fetch(`${API_BASE_URL}/api/movies/${id}`, { method: 'DELETE' });
+                const data = await res.json();
+                alert(data.message);
+                if(res.ok) {
+                    document.getElementById('deleteId').value = '';
+                    loadStats(); // Cập nhật lại số lượng phim ngay lập tức
+                }
+            } catch(e) {
+                alert("Lỗi kết nối khi xóa!");
+            }
+        }
+    </script>
+</body>
+</html>

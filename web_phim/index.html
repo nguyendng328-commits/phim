@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Trang Chủ Phim</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div id="header-container"></div>
+
+    <div class="layout-container">
+        
+       <div class="main-content">
+            
+            <div id="search-section" style="display: none;">
+                <h2 id="search-title">Kết quả tìm kiếm</h2>
+                <div class="movie-grid" id="search-results"></div> 
+            </div>
+
+            <div id="home-sliders">
+                <h2>Phim Mới Cập Nhật</h2>
+                <div class="swiper mySwiper">
+                    <div class="swiper-wrapper" id="phim-moi"></div>
+                    <div class="swiper-button-next"></div><div class="swiper-button-prev"></div>
+                </div>
+
+                <h2>Phim Lẻ Đề Cử</h2>
+                <div class="swiper mySwiper">
+                    <div class="swiper-wrapper" id="phim-le"></div>
+                    <div class="swiper-button-next"></div><div class="swiper-button-prev"></div>
+                </div>
+
+                <h2>Phim Âu Mỹ (Quốc Gia)</h2>
+                <div class="swiper mySwiper">
+                    <div class="swiper-wrapper" id="phim-au-my"></div>
+                    <div class="swiper-button-next"></div><div class="swiper-button-prev"></div>
+                </div>
+                
+                <h2>Phim Hoạt Hình</h2>
+                <div class="swiper mySwiper">
+                    <div class="swiper-wrapper" id="phim-hoat-hinh"></div>
+                    <div class="swiper-button-next"></div><div class="swiper-button-prev"></div>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="sidebar">
+            <h2 style="margin-top: 0;">🔥 Trending</h2>
+            <div id="trending-list">
+                <p style="color: #a9a9a9;">Đang tải...</p>
+            </div>
+        </div>
+
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
+    <script src="js/api.js"></script>  
+    <div id="footer-container"></div>
+    <script src="js/config.js"></script>
+    <script src="js/main.js"></script> 
+</body>
+</html>

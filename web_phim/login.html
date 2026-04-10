@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Đăng Nhập / Đăng Ký</title>
+    <style>
+        body { background: #111; color: white; font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .auth-box { background: #1a1a1a; padding: 40px; border-radius: 8px; width: 100%; max-width: 380px; box-shadow: 0 4px 15px rgba(0,0,0,0.8); }
+        h2 { margin-top: 0; margin-bottom: 25px; text-align: center; }
+        
+        /* Chỉnh lại margin-bottom của input cho nhỏ lại để nhường chỗ cho dòng chữ lỗi */
+        input { width: 100%; padding: 12px; margin-bottom: 5px; background: #333; border: 1px solid #444; color: white; border-radius: 4px; box-sizing: border-box; font-size: 15px; transition: 0.3s; }
+        input:focus { outline: none; border-color: #e50914; background: #222; }
+        
+        button { width: 100%; padding: 12px; background: #e50914; color: white; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 16px; transition: 0.3s; margin-top: 10px; }
+        button:hover { background: #ff0f1a; }
+        .toggle-text { margin-top: 20px; color: #aaa; text-align: center; font-size: 14px; cursor: pointer; transition: 0.3s; }
+        .toggle-text:hover { color: white; }
+        
+        /* CSS cho dòng chữ báo lỗi dưới mỗi ô */
+        .error-text { color: #ff4444; font-size: 12px; margin-bottom: 15px; min-height: 15px; text-align: left; padding-left: 2px; font-weight: bold; }
+        
+        /* CSS cho thông báo tổng (thành công hoặc lỗi server) */
+        #auth-msg { min-height: 20px; margin-bottom: 10px; font-size: 14px; text-align: center; font-weight: bold; transition: 0.3s; }
+        
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <div class="auth-box">
+        <h2 id="form-title">Đăng Nhập</h2>
+        
+        <input type="text" id="username" placeholder="Nhập Username">
+        <div id="err-username" class="error-text"></div>
+        
+        <input type="email" id="regEmail" class="hidden" placeholder="Nhập Email" required>
+        <div id="err-email" class="error-text hidden"></div>
+        
+        <input type="password" id="password" placeholder="Mật khẩu">
+        <div id="err-password" class="error-text"></div>
+
+        <input type="password" id="confirm-password" class="hidden" placeholder="Xác nhận lại mật khẩu">
+        <div id="err-confirm-password" class="error-text hidden"></div>
+        
+        <div id="auth-msg"></div>
+        
+        <button id="submit-btn" onclick="xuLyAuth()">ĐĂNG NHẬP</button>
+        <div class="toggle-text" onclick="doiForm()" id="toggle-btn">Chưa có tài khoản? Đăng ký ngay</div>
+    </div>
+
+    <script>
+        let isLogin = true;
+
+        // Hàm xóa sạch các lỗi cũ trên màn hình
+        function xoaTatCaLoi() {
+            document.getElementById('err-username').innerText = '';
+            document.getElementById('err-email').innerText = '';
+            document.getElementById('err-password').innerText = '';
+            document.getElementById('err-confirm-password').innerText = '';
+            document.getElementById('auth-msg').innerText = '';
+        }
+
+        // Hàm hiển thị lỗi vào đúng ô được chỉ định
+        function hienLoi(id, noiDung) {
+            document.getElementById(id).innerText = noiDung;
+        }
+
+        function doiForm() {
+            isLogin = !isLogin;
+            document.getElementById('form-title').innerText = isLogin ? "Đăng Nhập" : "Đăng Ký Tài Khoản";
+            document.getElementById('submit-btn').innerText = isLogin ? "ĐĂNG NHẬP" : "ĐĂNG KÝ";
+            document.getElementById('toggle-btn').innerText = isLogin ? "Chưa có tài khoản? Đăng ký ngay" : "Đã có tài khoản? Đăng nhập";
+            
+            xoaTatCaLoi(); // Chuyển form thì xóa hết lỗi cũ đi
+
+            const confirmBox = document.getElementById('confirm-password');
+            const errConfirmBox = document.getElementById('err-confirm-password');
+            const emailBox = document.getElementById('regEmail');
+            const errEmailBox = document.getElementById('err-email');
+            
+            if(isLogin) {
+                confirmBox.classList.add('hidden');
+                errConfirmBox.classList.add('hidden');
+                emailBox.classList.add('hidden');
+                errEmailBox.classList.add('hidden');
+            } else {
+                confirmBox.classList.remove('hidden');
+                errConfirmBox.classList.remove('hidden');
+                emailBox.classList.remove('hidden');
+                errEmailBox.classList.remove('hidden');
+            }
+        }
+
+        async function xuLyAuth() {
+            xoaTatCaLoi(); 
+            let coLoi = false; // Biến cờ để kiểm tra xem có cho phép gửi đi không
+
+            const u = document.getElementById('username').value.trim();
+            const p = document.getElementById('password').value.trim();
+            const email = document.getElementById('regEmail').value.trim(); 
+            const confirmP = document.getElementById('confirm-password').value.trim();
+
+            // 1. KIỂM TRA LỖI FRONTEND (Trống ô hoặc sai định dạng)
+            if(!u) { hienLoi('err-username', '⚠️ Vui lòng nhập tên tài khoản hoặc gmail'); coLoi = true; }
+            if(!p) { hienLoi('err-password', '⚠️ Vui lòng nhập mật khẩu!'); coLoi = true; }
+
+            if (!isLogin) {
+                // Điều kiện Email: Phải có chữ, có @, có chữ, có dấu chấm ., và có chữ sau cùng
+                const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                
+                if (!email) { 
+                    hienLoi('err-email', '⚠️ Vui lòng nhập địa chỉ Email!'); 
+                    coLoi = true; 
+                } else if (!emailRegex.test(email)) { 
+                    hienLoi('err-email', '❌ Email chưa đúng (Phải có @ và .com / .vn)'); 
+                    coLoi = true; 
+                }
+
+                if (!confirmP) { 
+                    hienLoi('err-confirm-password', '⚠️ Vui lòng xác nhận mật khẩu!'); 
+                    coLoi = true; 
+                } else if (p !== confirmP) { 
+                    hienLoi('err-confirm-password', '❌ Hai mật khẩu không khớp nhau!'); 
+                    coLoi = true; 
+                }
+            }
+
+            // Nếu người dùng nhập sai, dừng luôn không gọi xuống Server nữa
+            if (coLoi) return; 
+
+            // Hiển thị trạng thái đang xử lý ở thông báo tổng
+            const msgBox = document.getElementById('auth-msg');
+            msgBox.style.color = '#ffcc00';
+            msgBox.innerText = "⏳ Đang xử lý...";
+
+            const endpoint = isLogin ? '/api/auth/login' : '/api/auth/register';
+            let payload = { username: u, password: p };
+            if (!isLogin) payload.email = email;
+
+            try {
+                const res = await fetch(`${API_BASE_URL}${endpoint}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                
+                if(res.ok && !isLogin) {
+                    msgBox.style.color = '#00ff00';
+                    msgBox.innerText = "✅ " + data.message;
+                    
+                    setTimeout(() => {
+                        doiForm(); 
+                        document.getElementById('password').value = ''; 
+                        document.getElementById('confirm-password').value = ''; 
+                        document.getElementById('regEmail').value = ''; 
+                    }, 1500);
+                } 
+                else if(res.ok && isLogin) {
+                    msgBox.style.color = '#00ff00';
+                    
+                    localStorage.setItem('username', data.username);
+                    localStorage.setItem('role', data.role);
+                    if (data.email) localStorage.setItem('user_email', data.email);
+                    if (data.avatar) localStorage.setItem('user_avatar', data.avatar);
+
+                    setTimeout(() => {
+                        window.location.href = data.role === 'admin' ? 'admin.html' : 'index.html';
+                    }, 500);
+                } 
+                else {
+                    // 2. PHÂN LOẠI LỖI TỪ BACKEND ĐỂ GẮN VÀO ĐÚNG Ô
+                    msgBox.innerText = ""; // Xóa chữ Đang xử lý
+                    
+                    // Nếu thông báo từ Server có chữ "Email" hoặc "email" -> in lỗi vào ô Email
+                    if (data.message.toLowerCase().includes('email')) {
+                        hienLoi('err-email', data.message);
+                    } 
+                    // Nếu thông báo từ Server có chữ "Tài khoản" hoặc "tồn tại" -> in lỗi vào ô Tài khoản
+                    else if (data.message.toLowerCase().includes('tài khoản') || data.message.toLowerCase().includes('tồn tại')) {
+                        hienLoi('err-username', data.message);
+                    } 
+                    // Nếu sai mật khẩu lúc đăng nhập -> in vào ô Mật khẩu
+                    else if (data.message.toLowerCase().includes('mật khẩu')) {
+                        hienLoi('err-password', data.message);
+                    }
+                    // Các lỗi khác thì in chung ở dưới
+                    else {
+                        msgBox.style.color = '#ff4444';
+                        msgBox.innerText = "❌ " + data.message;
+                    }
+                }
+            } catch(e) {
+                console.error(e);
+                msgBox.style.color = '#ff4444';
+                msgBox.innerText = "❌ Không thể kết nối tới Server!";
+            }
+        }
+    </script>
+    <script src="js/config.js"></script>
+</body>
+</html>
